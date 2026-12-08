@@ -13,10 +13,10 @@ Docker Compose configuration for the home server stack exposed through a Cloudfl
 
 ## Data Directory Layout
 
-All persistent service data and configs live under a single root directory (`DATA_ROOT`, default `/media/jakub/hdd/home-server`) for easy backups:
+All persistent service data and configs live under a single root directory configured via `DATA_ROOT` in `.env`:
 
 ```text
-/media/jakub/hdd/home-server/
+$DATA_ROOT/
 ├── deluge/
 │   ├── config/
 │   └── downloads/
@@ -30,13 +30,13 @@ All persistent service data and configs live under a single root directory (`DAT
 
 ## Setup / Restore
 
-1. Create `.env` from the template and set `TUNNEL_TOKEN` and `IMMICH_DB_PASSWORD` (and optionally `DATA_ROOT` if restoring to another path):
+1. Create `.env` from the template and set `TUNNEL_TOKEN`, `DATA_ROOT`, and `IMMICH_DB_PASSWORD`:
 
    ```bash
    cp .env.example .env
    ```
 
-2. Ensure the directories under `DATA_ROOT` exist before starting (all bind mounts set `create_host_path: false` so containers fail fast if the HDD is unmounted).
+2. Ensure the directories under `DATA_ROOT` exist before starting (all bind mounts set `create_host_path: false` so containers fail fast if the storage drive is unmounted).
 
 3. If restoring on different hardware, verify the GPU device nodes mapped into `immich-server` and `jellyfin` (`/dev/dri/renderD129`, `/dev/dri/card2`).
 
@@ -48,5 +48,5 @@ All persistent service data and configs live under a single root directory (`DAT
 
 ## Not Stored in Git
 
-- `.env` — contains `TUNNEL_TOKEN` and `IMMICH_DB_PASSWORD`
-- Persistent data and service configs under `/media/jakub/hdd/home-server/`
+- `.env` — contains `TUNNEL_TOKEN`, `DATA_ROOT`, and `IMMICH_DB_PASSWORD`
+- Persistent data and service configs under `DATA_ROOT`

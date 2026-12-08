@@ -27,7 +27,7 @@ services:
       IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning:3003
     volumes:
       - type: bind
-        source: ${IMMICH_UPLOAD_LOCATION:-${DATA_ROOT:-/media/jakub/hdd/home-server}/immich/library}
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/immich/library
         target: /data
         bind:
           create_host_path: false
@@ -55,7 +55,7 @@ services:
       MACHINE_LEARNING_MODEL_REVISION: v2
     volumes:
       - type: bind
-        source: ${IMMICH_MODEL_CACHE_LOCATION:-${DATA_ROOT:-/media/jakub/hdd/home-server}/immich/model-cache}
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/immich/model-cache
         target: /cache
         bind:
           create_host_path: false
@@ -85,7 +85,7 @@ services:
       DB_STORAGE_TYPE: HDD
     volumes:
       - type: bind
-        source: ${IMMICH_DB_DATA_LOCATION:-${DATA_ROOT:-/media/jakub/hdd/home-server}/immich/postgres}
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/immich/postgres
         target: /var/lib/postgresql/data
         bind:
           create_host_path: false
@@ -106,12 +106,12 @@ services:
       DELUGE_LOGLEVEL: ${DELUGE_LOGLEVEL:-error}
     volumes:
       - type: bind
-        source: ${DELUGE_CONFIG_LOCATION:-${DATA_ROOT:-/media/jakub/hdd/home-server}/deluge/config}
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/deluge/config
         target: /config
         bind:
           create_host_path: false
       - type: bind
-        source: ${DELUGE_DOWNLOADS_LOCATION:-${DATA_ROOT:-/media/jakub/hdd/home-server}/deluge/downloads}
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/deluge/downloads
         target: /downloads
         bind:
           create_host_path: false
@@ -132,12 +132,12 @@ services:
       TZ: ${TZ:-Europe/Warsaw}
     volumes:
       - type: bind
-        source: ${JELLYFIN_CONFIG_LOCATION:-${DATA_ROOT:-/media/jakub/hdd/home-server}/jellyfin/config}
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/jellyfin/config
         target: /config
         bind:
           create_host_path: false
       - type: bind
-        source: ${DELUGE_DOWNLOADS_LOCATION:-${DATA_ROOT:-/media/jakub/hdd/home-server}/deluge/downloads}
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/deluge/downloads
         target: /data/downloads
         read_only: true
         bind:
