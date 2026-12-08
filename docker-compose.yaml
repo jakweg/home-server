@@ -10,6 +10,7 @@ services:
       - immich-server
       - deluge
       - jellyfin
+      - filebrowser
     networks:
       - tunnel_net
 
@@ -148,6 +149,30 @@ services:
     ports:
       - "${JELLYFIN_PORT:-8096}:8096"
       - "7359:7359/udp"
+    networks:
+      - tunnel_net
+
+  filebrowser:
+    image: gtstef/filebrowser:stable
+    container_name: filebrowser
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      FILEBROWSER_CONFIG: /home/filebrowser/data/config.yaml
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/filebrowser/data
+        target: /home/filebrowser/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/filebrowser/files
+        target: /srv
+        bind:
+          create_host_path: false
+    ports:
+      - "${FILEBROWSER_PORT:-8080}:80"
     networks:
       - tunnel_net
 
