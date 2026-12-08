@@ -3,9 +3,6 @@
 .env.*
 !.env.example
 
-# Runtime state, credentials, and TLS keys
-deluge-config/
-
 # OS / miscellaneous
 .DS_Store
 *.log
