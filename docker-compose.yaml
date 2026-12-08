@@ -1,0 +1,154 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN must be set in .env}
+    depends_on:
+      - immich-server
+      - deluge
+      - jellyfin
+    networks:
+      - tunnel_net
+
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    container_name: immich-server
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      DB_HOSTNAME: immich-postgres
+      DB_USERNAME: ${IMMICH_DB_USERNAME:-postgres}
+      DB_PASSWORD: ${IMMICH_DB_PASSWORD:?IMMICH_DB_PASSWORD must be set in .env}
+      DB_DATABASE_NAME: ${IMMICH_DB_DATABASE_NAME:-immich}
+      REDIS_HOSTNAME: immich-redis
+      IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning:3003
+    volumes:
+      - type: bind
+        source: ${IMMICH_UPLOAD_LOCATION:-/media/jakub/hdd/immich/library}
+        target: /data
+        bind:
+          create_host_path: false
+      - /etc/localtime:/etc/localtime:ro
+    devices:
+      - /dev/dri/renderD129:/dev/dri/renderD129
+      - /dev/dri/card2:/dev/dri/card2
+    ports:
+      - "${IMMICH_PORT:-2283}:2283"
+    depends_on:
+      - immich-redis
+      - immich-postgres
+    healthcheck:
+      disable: false
+    networks:
+      - tunnel_net
+      - immich_net
+
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
+    container_name: immich-machine-learning
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      MACHINE_LEARNING_MODEL_REVISION: v2
+    volumes:
+      - type: bind
+        source: ${IMMICH_MODEL_CACHE_LOCATION:-/media/jakub/hdd/immich/model-cache}
+        target: /cache
+        bind:
+          create_host_path: false
+    healthcheck:
+      disable: false
+    networks:
+      - immich_net
+
+  immich-redis:
+    image: docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    container_name: immich-redis
+    restart: unless-stopped
+    healthcheck:
+      test: redis-cli ping | grep -q PONG || exit 1
+    networks:
+      - immich_net
+
+  immich-postgres:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    container_name: immich-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${IMMICH_DB_PASSWORD:?IMMICH_DB_PASSWORD must be set in .env}
+      POSTGRES_USER: ${IMMICH_DB_USERNAME:-postgres}
+      POSTGRES_DB: ${IMMICH_DB_DATABASE_NAME:-immich}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+      DB_STORAGE_TYPE: HDD
+    volumes:
+      - type: bind
+        source: ${IMMICH_DB_DATA_LOCATION:-/media/jakub/hdd/immich/postgres}
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    shm_size: 128mb
+    healthcheck:
+      disable: false
+    networks:
+      - immich_net
+
+  deluge:
+    image: lscr.io/linuxserver/deluge:latest
+    container_name: deluge
+    restart: unless-stopped
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Warsaw}
+      DELUGE_LOGLEVEL: ${DELUGE_LOGLEVEL:-error}
+    volumes:
+      - ./deluge-config:/config
+      - type: bind
+        source: ${DELUGE_DOWNLOADS_LOCATION:-/media/jakub/hdd/deluge/downloads}
+        target: /downloads
+        bind:
+          create_host_path: false
+    ports:
+      - "${DELUGE_WEB_PORT:-8112}:8112"
+      - "6881:6881"
+      - "6881:6881/udp"
+    networks:
+      - tunnel_net
+
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Warsaw}
+    volumes:
+      - type: bind
+        source: ${JELLYFIN_CONFIG_LOCATION:-/media/jakub/hdd/jellyfin/config}
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DELUGE_DOWNLOADS_LOCATION:-/media/jakub/hdd/deluge/downloads}
+        target: /data/downloads
+        read_only: true
+        bind:
+          create_host_path: false
+    devices:
+      - /dev/dri/renderD129:/dev/dri/renderD129
+      - /dev/dri/card2:/dev/dri/card2
+    ports:
+      - "${JELLYFIN_PORT:-8096}:8096"
+      - "7359:7359/udp"
+    networks:
+      - tunnel_net
+
+networks:
+  tunnel_net:
+    driver: bridge
+  immich_net:
+    driver: bridge
