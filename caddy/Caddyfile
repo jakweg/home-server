@@ -1,0 +1,49 @@
+{
+	# Docker maps host 80 -> 8080 and 443 -> 8443 so Caddy stays unprivileged
+	http_port 8080
+	https_port 8443
+
+	# Optional: uncomment if you want an ACME account email
+	# email you@wegrzyn.dev
+}
+
+(security_headers) {
+	header {
+		defer
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		?X-Frame-Options "SAMEORIGIN"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		# Advertise external HTTPS/HTTP3 port 443 instead of internal 8443
+		Alt-Svc "h3=\":443\"; ma=2592000"
+		-Server
+	}
+}
+
+# Immich — photos & videos
+fotki.{$DOMAIN:wegrzyn.dev} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy immich-server:2283
+}
+
+# Jellyfin — media server
+kino.{$DOMAIN:wegrzyn.dev} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy jellyfin:8096
+}
+
+# Deluge — BitTorrent Web UI
+deluge.{$DOMAIN:wegrzyn.dev} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy deluge:8112
+}
+
+# FileBrowser Quantum — cloud drive
+dysk.{$DOMAIN:wegrzyn.dev} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy filebrowser:80
+}

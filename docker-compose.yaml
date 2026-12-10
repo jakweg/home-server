@@ -1,11 +1,64 @@
 services:
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: cloudflared
+  # Temporarily disabled in favor of direct exposure via Caddy + Cloudflare DDNS
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: cloudflared
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run
+  #   environment:
+  #     TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN must be set in .env}
+  #   depends_on:
+  #     - immich-server
+  #     - deluge
+  #     - jellyfin
+  #     - filebrowser
+  #   networks:
+  #     - tunnel_net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
     restart: unless-stopped
-    command: tunnel --no-autoupdate run
+    user: "${PUID:-1000}:${PGID:-1000}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN must be set in .env}
+      TZ: ${TZ:-Europe/Warsaw}
+      DOMAIN: ${DOMAIN:-wegrzyn.dev}
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    ports:
+      - "80:8080"
+      - "443:8443"
+      - "443:8443/udp"
+    volumes:
+      - type: bind
+        source: ./caddy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/caddy/data
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_ROOT:?DATA_ROOT must be set in .env}/caddy/config
+        target: /config
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       - immich-server
       - deluge
@@ -13,6 +66,27 @@ services:
       - filebrowser
     networks:
       - tunnel_net
+
+  cloudflare-ddns:
+    image: favonia/cloudflare-ddns:latest
+    container_name: cloudflare-ddns
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN must be set in .env}
+      DOMAINS: ${DDNS_SUBDOMAIN:-hs}.${DOMAIN:-wegrzyn.dev}
+      PROXIED: "false"
+      IP4_PROVIDER: cloudflare.trace
+      IP6_PROVIDER: ${DDNS_IP6_PROVIDER:-none}
+      UPDATE_CRON: ${DDNS_UPDATE_CRON:-@every 5m}
+      TTL: ${DDNS_TTL:-300}
+      DELETE_ON_STOP: "false"
 
   immich-server:
     image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
@@ -172,7 +246,7 @@ services:
         bind:
           create_host_path: false
     ports:
-      - "${FILEBROWSER_PORT:-8080}:80"
+      - "${FILEBROWSER_PORT:-8180}:80"
     networks:
       - tunnel_net
 
