@@ -35,6 +35,34 @@ Keep **Proxy status OFF (DNS only / grey cloud)**:
 
 To add a new service later: create a `CNAME` pointing to `hs.wegrzyn.dev` (DNS only) and add a site block to `caddy/Caddyfile`.
 
+### Certificate Issuance Lockdown (CAA)
+
+`caddy/Caddyfile` pins `acme_ca` to Let's Encrypt (disabling ZeroSSL fallback) so you can lock certificate issuance for all home-server subdomains to **this Caddy instance's ACME account only** (RFC 8657) without affecting other subdomains hosted elsewhere (e.g. GitHub Pages).
+
+Because every home-server subdomain is a `CNAME` to `hs.wegrzyn.dev`, placing the `CAA` records on **`hs`** (instead of the apex `@`) covers `hs.wegrzyn.dev` and every `CNAME` pointing to it automatically (per RFC 8659, CAs follow the `CNAME` to `hs.wegrzyn.dev` and stop there):
+
+| Type | Name | Flags | Tag | Value |
+| --- | --- | --- | --- | --- |
+| `CAA` | `hs` | `0` | `issue` | `letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/<ACCOUNT_ID>` |
+| `CAA` | `hs` | `0` | `issuewild` | `;` |
+
+- **Other subdomains (e.g. GitHub Pages):** Leave `@` without `accounturi` (either no CAA at `@`, or add a broader CA-only rule like `0 issue "letsencrypt.org"` + `0 issuewild ";"` on `@` if all external sites also use Let's Encrypt — note that adding `issuewild ";"` at `@` without an `issue` record at `@` blocks non-wildcard certs too).
+- **Find your `accounturi`** (the `"location"` field):
+
+  ```bash
+  docker compose exec caddy cat /data/caddy/acme/acme-v02.api.letsencrypt.org-directory/users/default/default.json
+  ```
+
+- **Verify with `dig` (and watch for Cloudflare Universal SSL):**
+
+  ```bash
+  dig CAA fotki.wegrzyn.dev +short
+  ```
+
+  You should see `hs.wegrzyn.dev.` followed by **only** your two CAA lines. If extra broad CAA records (`letsencrypt.org`, `pki.goog`, `sectigo.com`, `ssl.com`) appear, Cloudflare Universal SSL is injecting fallback records that override `accounturi` — disable *SSL/TLS → Edge Certificates → Universal SSL* (only safe if no subdomains on `wegrzyn.dev` use Cloudflare's orange proxy cloud).
+- **Recommended Cloudflare extras:** Enable *Certificate Transparency Monitoring* (*SSL/TLS → Edge Certificates*) and *DNSSEC* (*DNS → Settings*).
+- **Restore note:** If `$DATA_ROOT/caddy/data` is restored from an encrypted backup, your ACME account key and `accounturi` remain identical. If rebuilding without `caddy/data` (or adding/changing `email` in `caddy/Caddyfile`), temporarily relax or update `accounturi` in the CAA record so Caddy can issue with the new account.
+
 ## Data Directory Layout
 
 All persistent service data and configs live under a single root directory configured via `DATA_ROOT` in `.env`:
@@ -70,7 +98,7 @@ $DATA_ROOT/
    cp .env.example .env
    ```
 
-3. **Configure Cloudflare DNS records** as shown in the table above (if migrating from Cloudflare Tunnel, replace the old `*.cfargotunnel.com` CNAME targets with `hs.wegrzyn.dev` and turn off the orange proxy cloud).
+3. **Configure Cloudflare DNS records** as shown in the tables above (if migrating from Cloudflare Tunnel, replace the old `*.cfargotunnel.com` CNAME targets with `hs.wegrzyn.dev` and turn off the orange proxy cloud). If setting up a fresh `$DATA_ROOT/caddy/data`, let Caddy issue its initial certificates first, then add the `CAA` records using the newly generated `accounturi` (and disable Universal SSL if no proxied records use it).
 
 4. **Verify router port forwarding:**
    - Forward external WAN `80/tcp` → server LAN `80/tcp`

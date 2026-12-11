@@ -3,7 +3,11 @@
 	http_port 8080
 	https_port 8443
 
+	# Pin to Let's Encrypt so Caddy never falls back to ZeroSSL (required for strict CAA)
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
+
 	# Optional: uncomment if you want an ACME account email
+	# (Note: setting or changing email creates a new ACME accounturi — update your CAA record if changed)
 	# email you@wegrzyn.dev
 }
 
