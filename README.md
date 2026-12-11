@@ -131,7 +131,8 @@ $DATA_ROOT/
 
 ## Reverse Proxy Notes
 
-- **Jellyfin:** In *Dashboard → Networking → Known Proxies*, add `caddy` (or your Docker `tunnel_net` bridge subnet) so Jellyfin logs real client IPs from `X-Forwarded-For`.
+- **Jellyfin:** In *Dashboard → Networking → Known Proxies*, add `caddy` (or your Docker `caddy_jellyfin` bridge subnet) so Jellyfin logs real client IPs from `X-Forwarded-For`.
+- **Network & container isolation:** Each exposed service runs on its own bridge network shared only with `caddy` (`caddy_immich`, `caddy_jellyfin`, `caddy_deluge`, `caddy_filebrowser`), `immich-postgres` and `immich-redis` live on an `internal: true` network (`immich_db_net`) with no internet egress, and all containers enforce `no-new-privileges`, memory/PID limits, and read-only root filesystems where supported.
 - **FileBrowser Quantum:** Ensure `http.trustProxyHeaders: true` is set in `$DATA_ROOT/filebrowser/data/config.yaml` so share links and client IP logging use Caddy's forwarded headers.
 - **Security:** Because services are directly reachable via HTTPS without Cloudflare Access, ensure every web UI (especially `deluge.wegrzyn.dev`) uses a strong password.
 - **LAN access (Hairpin NAT / Split DNS):** If your router does not support NAT loopback when accessing `*.wegrzyn.dev` from home Wi-Fi, enable NAT Loopback on the router or configure local Split DNS pointing `fotki`, `kino`, `deluge`, and `dysk.wegrzyn.dev` (or `*.wegrzyn.dev`) to this server's LAN IP.
