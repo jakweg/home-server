@@ -1,0 +1,28 @@
+{
+	"$schema": "https://unpkg.com/wrangler/config-schema.json",
+	"name": "wegrzyn-uptime-monitor",
+	"main": "index.js",
+	"compatibility_date": "2026-12-11",
+	"triggers": {
+		"crons": [
+			"*/5 * * * *"
+		]
+	},
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"enabled": true,
+			"head_sampling_rate": 1
+		},
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 0.1
+		}
+	},
+	"kv_namespaces": [
+		{
+			"binding": "STATE",
+			"id": "26eafb535ccb4db3a183a40f9ad512ba"
+		}
+	]
+}
